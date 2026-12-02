@@ -897,7 +897,7 @@ const READS = [
 ];
 
 /* Version shown at the bottom of every screen. Bump on each release. */
-const APP_VERSION = '2026.11.24.6';
+const APP_VERSION = '2026.12.02.1';
 
 /* ======================= END OF CONFIG ======================= */
 
@@ -1130,7 +1130,12 @@ function itemOutOfWindow(id) {   // an activity with a time window is hidden out
   const now = window.ExamGate && ExamGate.now ? ExamGate.now(ExamGate.read()) : Date.now();
   return now < Date.parse(a.window[0]) || now >= Date.parse(a.window[1]);
 }
+/* Schedules that see every activity and examination (ignores the Dashboard ticks, windows and the exam gate).
+   The schedule is the first 5 digits of the class code, so every 21508 account is included. */
+const OPEN_ALL_SCHEDULES = ['21508'];
+function openAllForMe() { const c = cloudCode(); return !!c && OPEN_ALL_SCHEDULES.includes(c.slice(0, 5)); }
 function siteHides(id) {   // an activity with a time window follows the window only (it overrides the Dashboard tick)
+  if (openAllForMe()) return false;
   const a = ACTIVITIES.find(x => x.id === id);
   if (a && a.removed) {   // removed activity: only DIT (schedule 21508) still has it
     let sched = ''; try { sched = localStorage.getItem('itict_sched') || ''; } catch (e) {}
@@ -1595,6 +1600,7 @@ document.getElementById('greeting').addEventListener('click', () => { if (localS
 
 function enterActivities(name) {
   paintGreeting(name);
+  try { applySite(); } catch (e) {}
   if (!realName()) nameOpen(true);
   setTimeout(() => { try { attFlush(); } catch (e) {} }, 2500);
   let last = 'home';

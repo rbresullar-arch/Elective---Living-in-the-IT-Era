@@ -19,7 +19,13 @@
   function entry(g, id) { return (g && g.gate && g.gate[id]) || null; }
   /* internet time: the server's clock as of the last check (off = server − phone) */
   function netNow(g) { return Date.now() + ((g && Number(g.off)) || 0); }
+  /* Schedules that may take every examination (see OPEN_ALL_SCHEDULES in index.html): the class code is in itict_cloud */
+  var OPEN_ALL = ['21508'];
+  function openAll() {
+    try { var a = JSON.parse(localStorage.getItem('itict_cloud') || 'null'); return !!(a && a.id) && OPEN_ALL.indexOf(String(a.id).slice(0, 5)) >= 0; } catch (e) { return false; }
+  }
   function isOpen(g, id, now) {
+    if (openAll()) return true;
     var v = entry(g, id);
     if (!v || v.open !== true) return false;
     now = now || netNow(g);
