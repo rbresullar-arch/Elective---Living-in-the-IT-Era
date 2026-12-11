@@ -1433,6 +1433,8 @@ function setGate_(inc) {
    The key is never in the site's code (the repository is public). */
 var SPX_TAB = 'Special Exams', SPX_BANK = 'Special Exams bank';
 var SPX_CLOSES = '2026-11-20 12:00';   // Philippine time (reopened Nov 19 until Nov 20, 12 noon)
+var SPX_SCHED_CLOSES = { '21508': '2026-12-31 23:59' };   // per-schedule close (Philippine time), overrides SPX_CLOSES
+function spxCloses_(code) { return phMs_(SPX_SCHED_CLOSES[String(code || '').trim().slice(0, 5)] || SPX_CLOSES); }
 var SPX_MINUTES = 45;
 var SPX_EXAMS = [{ id: 'prelim', label: 'Prelim' }, { id: 'midterm', label: 'Midterm' }, { id: 'prefinals', label: 'Prefinals' }];
 var SPX_HEAD = ['Code', 'Exam', 'Reason', 'Started', 'Ends', 'Submitted', 'Remember', 'Analysis', 'Score', 'Max',
@@ -1598,10 +1600,10 @@ function spxOverdue_(sh, row, v, bank, now) {
   spxFinish_(sh, row, v, bank, spxProg_(v, bank), 'Auto-submitted (time over)', ends);
   return v;
 }
-function spxState_(v, bank, now) {
+function spxState_(v, bank, now, closes) {
   if (v && spxDone_(v)) return 'done';
   if (v && v[SPX_C.started]) return now < phMs_(v[SPX_C.ends]) + SPX_GRACE ? 'started' : 'done';
-  if (now >= phMs_(SPX_CLOSES)) return 'closed';
+  if (now >= closes) return 'closed';
   if (!bank) return 'notready';
   return 'open';
 }
@@ -1616,14 +1618,14 @@ function special_(ss, req, pin, action) {
   if (auth.bad) return { ok: false, error: 'pin', left: auth.left };
 
   var sh = spxSheet_(ss), now = Date.now(), all = spxBankAll_(ss);
-  var closes = phMs_(SPX_CLOSES);
+  var closes = spxCloses_(id);
 
   if (action === 'specialStatus') {
     var exams = {};
     SPX_EXAMS.forEach(function (x) {
       var b = all[x.id] || null, row = spxFind_(sh, id, x.id), v = null;
       if (row) v = spxOverdue_(sh, row, spxRead_(sh, row), b, now);
-      exams[x.id] = { state: spxState_(v, b, now), ends: v ? phMs_(v[SPX_C.ends]) : 0 };
+      exams[x.id] = { state: spxState_(v, b, now, closes), ends: v ? phMs_(v[SPX_C.ends]) : 0 };
     });
     return { ok: true, now: now, closes: closes, minutes: SPX_MINUTES, exams: exams };
   }
@@ -1633,7 +1635,7 @@ function special_(ss, req, pin, action) {
   var bank = all[exam] || null;
   var row = spxFind_(sh, id, exam);
   var v = row ? spxOverdue_(sh, row, spxRead_(sh, row), bank, now) : null;
-  var state = spxState_(v, bank, now);
+  var state = spxState_(v, bank, now, closes);
 
   if (action === 'specialStart') {
     if (state === 'done') return { ok: false, error: 'done' };
@@ -1715,7 +1717,7 @@ function adminSpecial_(ss, req) {
       rem: v[SPX_C.rem] === '' ? null : Number(v[SPX_C.rem]), ana: v[SPX_C.ana] === '' ? null : Number(v[SPX_C.ana]),
       score: v[SPX_C.score] === '' ? null : Number(v[SPX_C.score]), max: Number(v[SPX_C.max]) || 0,
       answered: Number(v[SPX_C.answered]) || 0, flags: Number(v[SPX_C.flags]) || 0, blocked: String(v[SPX_C.blocked] || ''),
-      status: String(v[SPX_C.status] || ''), state: spxState_(v, all[e] || null, now) });
+      status: String(v[SPX_C.status] || ''), state: spxState_(v, all[e] || null, now, spxCloses_(v[SPX_C.code])) });
   }
   return { ok: true, rows: rows, now: now, msg: msg, closes: phMs_(SPX_CLOSES), minutes: SPX_MINUTES,
     exams: SPX_EXAMS, banks: spxBankInfo_(all) };
